@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bengkel Robot Virtual</title>
+<meta name="claude:search" content="Aplikasi belajar robotika untuk pemula berbahasa Indonesia. Pengguna merancang robot, melihat katalog komponen, mensimulasikan perakitan, menghitung biaya, dan mengerjakan kuis. Tampilan bengkel futuristik navy dan cyan.">
+<meta name="theme-color" content="#07122b">
+<style>
+:root{color-scheme:dark;--bg:#07122b;--p:#0f2045;--l:#24447f;--b:#2f7bff;--c:#22e6f2;--w:#f3f8ff;--m:#a9bbdf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg) linear-gradient(#22e6f20a 1px,transparent 1px) 0 0/100% 28px;color:var(--w);font:16px/1.6 system-ui,sans-serif}
+body:before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:9}
+main{max-width:640px;margin:auto;padding:16px 16px 92px}
+h1,h2,h3{line-height:1.25;margin:.4em 0}h1{font-size:1.7rem}h3{font-size:1.05rem}
+.card{background:var(--p);border:1px solid var(--l);border-radius:14px;padding:14px;margin:12px 0}
+button,input,select{font:inherit;color:var(--w);border-radius:10px;border:1px solid var(--l);background:#0a1836;min-height:46px;padding:8px 14px}
+button{cursor:pointer}button.pri{background:var(--b);border-color:var(--c);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--c)}
+input,select{width:100%;margin:4px 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>b,.grow{flex:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.menu{min-height:120px;text-align:left;font-size:1.05rem;font-weight:700;background:var(--p);border-bottom:4px solid var(--c)}
+.menu span{display:block;font-size:2rem}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:#050d20;border-top:1px solid var(--l);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{border:0;border-radius:0;background:none;font-size:.8rem;color:var(--m);padding:8px 2px}nav button.on{color:var(--c);border-top:3px solid var(--c)}
+svg{max-width:100%;display:block;margin:auto}small,.m{color:var(--m)}
+.run .led{animation:k .5s infinite alternate}.run .wheel{animation:s 1s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes k{to{opacity:.15}}@keyframes s{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.run *{animation-duration:3s!important}}
+.ok{border-color:#3be08f}.no{border-color:#ff6b81}
+pre{overflow-x:auto;background:#050d20;padding:12px;border-radius:10px;font-size:.85rem}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--c);color:#04101f;padding:10px;border-radius:10px;text-align:center;font-weight:700}
+</style>
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="toast" role="status" hidden></div>
+<script>
+// id|nama|fungsi|penjelasan|spesifikasi|harga min|harga max
+const K=`uno|Arduino Uno|Otak robot|Menjalankan program, membaca sensor, lalu memerintah komponen lain.|ATmega328P, 5 V, 14 pin digital, 6 analog|60000|250000
+led|LED|Lampu indikator|Menyala saat dialiri arus searah. Kaki panjang ke positif. Selalu pakai resistor.|Sekitar 2–3 V, maks. 20 mA|200|1000
+res|Resistor|Pembatas arus|Melindungi komponen dari arus berlebih. Nilainya dibaca dari gelang warna.|220 Ω–10 kΩ, ¼ W|100|500
+ultra|Sensor ultrasonik|Mengukur jarak|Memancarkan suara berfrekuensi tinggi dan menghitung waktu pantulannya.|HC-SR04, 5 V, 2–400 cm|10000|25000
+servo|Servo motor|Gerak ke sudut tertentu|Cocok untuk lengan, kepala, atau capit robot.|SG90, 0–180°, 4,8–6 V|15000|30000
+dc|Motor DC|Memutar roda|Berputar saat diberi listrik; arahnya terbalik jika kutub dibalik.|Motor gearbox 3–6 V|8000|20000
+buz|Buzzer|Bunyi peringatan|Buzzer aktif berbunyi saat diberi tegangan.|3–5 V|2000|6000
+bb|Breadboard|Papan rakit tanpa solder|Lubang dalam satu baris saling tersambung.|400 atau 830 titik|10000|30000
+kabel|Kabel jumper|Menghubungkan komponen|Tersedia jantan-jantan, jantan-betina, dan betina-betina.|Isi 40, panjang 20 cm|8000|20000
+drv|Driver motor|Pengendali motor DC|Meneruskan daya besar ke motor mengikuti sinyal Arduino.|L298N, 2 motor, hingga 2 A per kanal (ideal lebih rendah)|20000|45000`.split('\n').map(s=>{let[id,n,f,j,sp,a,z]=s.split('|');return{id,n,f,j,sp,a:+a,z:+z}});
+const P={uno:'<rect x="6" y="14" width="68" height="44" rx="4" fill="#127a9c"/><rect x="2" y="20" width="16" height="14" fill="#ccd"/><rect x="34" y="32" width="28" height="12" fill="#111"/><path d="M24 19h44M24 53h44" stroke="#111" stroke-width="5"/>',led:'<path d="M26 40V24a14 14 0 0 1 28 0v16z" fill="#ff4d6d"/><path d="M33 40v24M47 40v16" stroke="#ccd" stroke-width="3"/>',res:'<path d="M2 35h76" stroke="#ccd" stroke-width="3"/><rect x="18" y="24" width="44" height="22" rx="8" fill="#d9b483"/><path d="M28 24v22M37 24v22" stroke="#a22" stroke-width="5"/><path d="M50 24v22" stroke="#b90" stroke-width="5"/>',ultra:'<rect x="4" y="16" width="72" height="38" rx="4" fill="#1f5fc4"/><g fill="#223" stroke="#ccd" stroke-width="4"><circle cx="23" cy="35" r="14"/><circle cx="57" cy="35" r="14"/></g>',servo:'<rect x="16" y="28" width="48" height="34" rx="4" fill="#2f7bff"/><circle cx="30" cy="24" r="9" fill="#eee"/><rect x="28" y="6" width="5" height="20" fill="#eee"/>',dc:'<rect x="12" y="22" width="46" height="28" rx="6" fill="#f2c230"/><rect x="58" y="32" width="18" height="8" fill="#ccd"/>',buz:'<circle cx="40" cy="34" r="27" fill="#222" stroke="#778"/><circle cx="40" cy="34" r="6" fill="#000"/>',bb:'<rect x="4" y="12" width="72" height="48" rx="3" fill="#eef"/><path d="M10 22h62M10 30h62M10 44h62M10 52h62" stroke="#667" stroke-width="3" stroke-dasharray="3 4"/>',kabel:'<g fill="none" stroke-width="4"><path d="M8 58C10 0 40 80 70 14" stroke="#ff4d6d"/><path d="M16 62C40 10 50 70 74 30" stroke="#22e6f2"/></g>',drv:'<rect x="10" y="10" width="60" height="52" rx="4" fill="#c0303f"/><rect x="24" y="14" width="32" height="26" fill="#111"/><path d="M14 54h52" stroke="#3be08f" stroke-width="9" stroke-dasharray="8 6"/>'};
+const pic=(id,w=80)=>`<svg viewBox="0 0 80 70" width="${w}" role="img" aria-label="${get(id).n}">${P[id]}</svg>`;
+const get=id=>K.find(k=>k.id===id);
+const J={"Robot penghindar rintangan":{uno:1,ultra:1,dc:2,drv:1,kabel:1},"Robot lengan":{uno:1,servo:3,bb:1,kabel:1},"Robot alarm":{uno:1,ultra:1,buz:1,led:1,res:1,bb:1,kabel:1},"Robot lampu":{uno:1,led:3,res:3,bb:1,kabel:1},"Rancangan bebas":{}};
+// judul, materi, latihan, soal: [tanya, benar, salah1, salah2]
+const L=[
+["Dasar robotika","Robot adalah mesin yang bisa merasakan, memutuskan, lalu bertindak.\nTiga bagian utamanya: sensor (indra), pengendali (otak), dan aktuator (otot). Semuanya butuh sumber daya seperti baterai.","Sebutkan sensor, otak, dan aktuator pada pintu otomatis.",[["Bagian robot yang berperan sebagai otak adalah…","Mikrokontroler","Motor","Roda"],["Motor termasuk…","Aktuator","Sensor","Catu daya"]]],
+["Dasar elektronika","Tegangan (volt) adalah dorongan listrik, arus (ampere) adalah aliran muatan, hambatan (ohm) menahan arus.\nHukum Ohm: V = I × R. Rangkaian harus tertutup agar arus mengalir. Jangan menghubungkan positif langsung ke negatif (korsleting).","5 V dengan resistor 500 Ω: berapa arusnya? (Jawaban: 10 mA)",[["Rumus hukum Ohm?","V = I × R","V = I + R","R = V × I"],["Arus diukur dalam…","Ampere","Volt","Ohm"]]],
+["Komponen elektronik","Resistor membatasi arus. LED memancarkan cahaya dan punya polaritas. Breadboard dan kabel jumper memudahkan merakit tanpa solder.","Buka Katalog dan bandingkan fungsi LED dan resistor.",[["Mengapa LED diberi resistor?","Membatasi arus","Menambah tegangan","Mengubah warna"],["Kaki panjang LED dihubungkan ke…","Positif","Negatif","Mana saja"]]],
+["Sensor","Sensor mengubah keadaan sekitar menjadi sinyal listrik.\nSensor ultrasonik: jarak (cm) = waktu pantul (µs) × 0,034 ÷ 2. Dibagi dua karena suara pergi lalu kembali.","Waktu pantul 1000 µs berarti berapa cm? (Jawaban: 17)",[["Sensor ultrasonik mengukur…","Jarak","Suhu","Warna"],["Mengapa hasilnya dibagi 2?","Suara pergi dan kembali","Ada dua motor","Tegangannya 2 V"]]],
+["Motor","Motor DC berputar terus, cocok untuk roda. Servo bergerak ke sudut tertentu.\nPin Arduino tidak kuat menyuplai motor DC, jadi gunakan driver motor. Samakan ground baterai dan Arduino.","Pilih motor untuk roda dan untuk capit.",[["Motor DC sebaiknya disambung lewat…","Driver motor","LED","Langsung ke pin"],["Gerak ke sudut 90° memakai…","Servo","Buzzer","Motor DC"]]],
+["Mikrokontroler","Mikrokontroler adalah komputer kecil dalam satu chip. Arduino Uno punya pin digital (HIGH/LOW) dan pin analog (nilai 0–1023).","Sebutkan satu alat di rumah yang kemungkinan memakai mikrokontroler.",[["Rentang baca analog Arduino Uno?","0–1023","0–1","0–100"],["Pin digital bernilai…","HIGH atau LOW","Hanya HIGH","Huruf"]]],
+["Pemrograman Arduino","setup() berjalan sekali, loop() berulang terus.\n<pre>void setup() {\n  pinMode(13, OUTPUT);\n}\nvoid loop() {\n  digitalWrite(13, HIGH);\n  delay(500);\n  digitalWrite(13, LOW);\n  delay(500);\n}</pre>Program ini membuat LED di pin 13 berkedip.","Ubah angka delay agar LED berkedip lebih cepat.",[["Fungsi yang berulang terus?","loop()","setup()","delay()"],["delay(500) berarti menunggu…","0,5 detik","5 detik","500 detik"]]],
+["Membuat robot sederhana","Proyek robot alarm:\n1. HC-SR04: VCC ke 5V, GND ke GND, Trig ke pin 9, Echo ke pin 10.\n2. Buzzer: positif ke pin 8, negatif ke GND.\n3. Unggah program dari HP memakai aplikasi Arduino yang mendukung kabel OTG, atau coba dulu di sini.\n<pre>void setup() {\n  pinMode(9, OUTPUT);\n  pinMode(10, INPUT);\n  pinMode(8, OUTPUT);\n}\nvoid loop() {\n  digitalWrite(9, LOW);\n  delayMicroseconds(2);\n  digitalWrite(9, HIGH);\n  delayMicroseconds(10);\n  digitalWrite(9, LOW);\n  long t = pulseIn(10, HIGH, 30000);\n  float cm = t * 0.034 / 2;\n  digitalWrite(8, t > 0 && cm < 20);\n  delay(100);\n}</pre>","Buat rancangan Robot alarm di menu Buat Robot, lalu jalankan simulasinya.",[["Pin Echo terhubung ke pin…","10","8","GND"],["Buzzer berbunyi jika jarak…","Kurang dari 20 cm","Lebih dari 20 cm","Tepat 0 cm"]]]];
+const KEY='bengkelRobot1';
+let S={p:[],cur:null,done:{},nama:'',besar:false},simpan=true;
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){simpan=false}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));simpan=true}catch(e){simpan=false;toast('Penyimpanan diblokir: data hilang saat ditutup')}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rp=n=>'Rp'+n.toLocaleString('id-ID');
+let tt,view='beranda',arg='',run=false,info='',yakin='',ans={},checked=false;
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2500)}
+const cur=()=>S.p.find(p=>p.id===S.cur);
+const total=(p,k)=>Object.entries(p.k).reduce((s,[i,q])=>s+get(i)[k]*q,0);
+const btn=(a,t,v='',c='')=>`<button class="${c}" data-a="${a}" data-v="${v}">${t}</button>`;
+const perlu=()=>`<div class="card"><h3>Belum ada proyek aktif</h3><p>Buat atau pilih proyek dulu.</p><div class="row">${btn('go','Buat robot','buat','pri')}${btn('go','Proyek saya','proyek')}</div></div>`;
+const tabs=()=>`<div class="row">${btn('go','Rancangan','hitung')}${btn('go','Simulasi','simulasi')}${btn('go','Katalog','katalog')}</div>`;
+function robot(p){const k=p.k,h=i=>k[i]>0;
+return `<svg viewBox="0 0 300 250" class="${run?'run':''}" aria-label="Gambar robot">
+<rect x="70" y="80" width="160" height="120" rx="18" fill="#16336b" stroke="#22e6f2" stroke-width="3"/>
+<rect x="110" y="30" width="80" height="45" rx="10" fill="#0f2045" stroke="#2f7bff" stroke-width="3"/>
+${[['ultra',113,28,.92],['uno',110,95,1],['bb',75,145,.7],['drv',172,135,.65],['buz',72,82,.5],['res',180,95,.55],['kabel',122,145,.7]].filter(a=>h(a[0])).map(([i,x,y,z])=>`<g transform="translate(${x} ${y}) scale(${z})" data-a="info" data-v="${i}">${P[i]}</g>`).join('')}
+${h('led')?`<g class="led" data-a="info" data-v="led"><circle cx="150" cy="14" r="10" fill="#ff4d6d"/></g>`:''}
+${h('servo')?[20,232].map((x,n)=>n<k.servo?`<g transform="translate(${x} 80) scale(.65)" data-a="info" data-v="servo">${P.servo}</g>`:'').join(''):''}
+${h('dc')?[48,252].map((x,n)=>n<k.dc?`<g data-a="info" data-v="dc"><g class="wheel"><circle cx="${x}" cy="185" r="28" fill="#050d20" stroke="#f2c230" stroke-width="6"/><path d="M${x-24} 185h48M${x} 161v48" stroke="#f2c230" stroke-width="4"/></g></g>`:'').join(''):''}
+</svg>`}
+function kerja(p){const h=i=>p.k[i]>0,t=[],w=[];
+if(!h('uno'))w.push('Belum ada Arduino Uno, jadi robot tidak punya otak.');
+if(h('ultra'))t.push('Sensor ultrasonik mengukur jarak benda di depan.');
+if(h('uno'))t.push('Arduino membaca masukan dan menjalankan program.');
+if(h('dc'))h('drv')?t.push('Driver motor memutar roda sesuai perintah Arduino.'):w.push('Motor DC butuh driver motor.');
+if(h('servo'))t.push('Servo menggerakkan bagian robot ke sudut yang diminta.');
+if(h('led'))h('res')?t.push('LED berkedip sebagai tanda status.'):w.push('LED butuh resistor.');
+if(h('buz'))t.push('Buzzer berbunyi sebagai peringatan.');
+if(!h('kabel'))w.push('Tambahkan kabel jumper untuk menyambungkan komponen.');
+w.push('Robot nyata juga memerlukan sumber daya (baterai atau adaptor), belum termasuk biaya.');
+return `<div class="card"><h3>Cara kerja robot ini</h3>${t.length?'<ol>'+t.map(x=>`<li>${x}</li>`).join('')+'</ol>':'<p>Tambahkan komponen untuk melihat alurnya.</p>'}${w.map(x=>`<p>⚠️ ${x}</p>`).join('')}</div>`}
+const V={
+beranda:()=>{const n=Object.keys(S.done).length;return `<h1>Bengkel Robot Virtual</h1><p class="m">Halo${S.nama?', '+esc(S.nama):''}. Rakit dan pelajari robot dari nol.</p><div class="grid">${[['buat','🔧','Buat Robot'],['katalog','⚙️','Katalog Komponen'],['simulasi','🤖','Simulasi Perakitan'],['belajar','📚','Belajar Robotika']].map(([v,i,t])=>btn('go',`<span>${i}</span>${t}`,v,'menu')).join('')}</div><div class="card">Progres belajar: ${n} dari ${L.length} materi<progress value="${n}" max="${L.length}" style="width:100%"></progress></div>`},
+buat:()=>`<h1>Buat robot</h1><div class="card"><label>Nama robot<input id="nm" maxlength="30" placeholder="Contoh: Si Gesit"></label><label>Jenis robot<select id="jn">${Object.keys(J).map(j=>`<option>${j}</option>`).join('')}</select></label><p class="m">Komponen awal terisi sesuai jenis dan bisa diubah.</p>${btn('baru','Simpan proyek baru','','pri')}</div>`,
+hitung:()=>{const p=cur();if(!p)return '<h1>Rancangan</h1>'+perlu();return `<h1>Rancangan dan biaya</h1>${tabs()}<div class="card"><label>Nama<input id="nm" maxlength="30" value="${esc(p.n)}"></label><label>Jenis<select id="jn">${Object.keys(J).map(j=>`<option ${j===p.j?'selected':''}>${j}</option>`).join('')}</select></label>${btn('ubah','Simpan perubahan','','pri')}</div>${K.map(c=>`<div class="card row">${pic(c.id,48)}<b>${c.n}<br><small>${rp(c.a)}–${rp(c.z)}</small></b>${btn('min','−',c.id)}<span aria-label="jumlah">${p.k[c.id]||0}</span>${btn('plus','+',c.id)}</div>`).join('')}<div class="card ok"><h3>Perkiraan total</h3><b>${rp(total(p,'a'))} – ${rp(total(p,'z'))}</b><br><small>Perkiraan kasar, harga toko bisa berbeda.</small></div>`},
+katalog:()=>{if(arg){const c=get(arg);if(c)return `${btn('go','Kembali ke katalog','katalog')}<div class="card">${pic(c.id,160)}<h1>${c.n}</h1><h3>${c.f}</h3><p>${c.j}</p><p><b>Spesifikasi:</b> ${c.sp}</p><p><b>Kisaran harga:</b> ${rp(c.a)}–${rp(c.z)} <small>(perkiraan)</small></p>${btn('plus','Tambahkan ke proyek',c.id,'pri')}</div>`}
+return `<h1>Katalog komponen</h1>${btn('go','Kalkulator biaya','hitung')}<div class="grid">${K.map(c=>btn('buka',`${pic(c.id)}<b>${c.n}</b><br><small>${c.f}</small>`,c.id,'card')).join('')}</div>`},
+simulasi:()=>{const p=cur();if(!p)return '<h1>Simulasi perakitan</h1>'+perlu();return `<h1>Simulasi: ${esc(p.n)}</h1>${tabs()}<div class="card">${robot(p)}${btn('run',run?'Hentikan':'Jalankan robot','','pri')}<p>${info?`<b>${get(info).n}:</b> ${get(info).f}. ${get(info).j}`:'Ketuk komponen untuk melihat fungsinya.'}</p></div><div class="card"><label>Tambah komponen<select id="tb">${K.map(c=>`<option value="${c.id}">${c.n}</option>`).join('')}</select></label>${btn('tambah','Pasang')}</div>${Object.keys(p.k).map(i=>`<div class="row card"><b>${get(i).n} × ${p.k[i]}</b>${btn('info','Fungsi',i)}${btn('min','Lepas 1',i)}</div>`).join('')||'<p>Robot masih kosong. Pasang komponen pertama.</p>'}${kerja(p)}`},
+belajar:()=>{if(arg!==''&&L[arg]){const[t,m,x,q]=L[arg],i=+arg;return `${btn('go','Daftar materi','belajar')}<h1>${t}</h1><div class="card">${m.split(/(<pre>[\s\S]*?<\/pre>)/).map(s=>s.startsWith('<pre>')?s:s.split('\n').filter(Boolean).map(a=>`<p>${a}</p>`).join('')).join('')}</div><div class="card"><h3>Latihan</h3><p>${x}</p></div><h3>Kuis</h3>${q.map((s,n)=>{const o=[1,2,3];o.push(...o.splice(0,(i+n)%3));return `<div class="card ${checked?(ans[n]===1?'ok':'no'):''}"><p>${s[0]}</p>${o.map(j=>btn('jawab',(ans[n]===j?'● ':'○ ')+s[j],n+':'+j,'grow')).join(' ')}${checked?`<p>${ans[n]===1?'Benar':'Belum tepat, coba lagi'}</p>`:''}</div>`}).join('')}${btn('cek','Periksa jawaban','','pri')} ${i<L.length-1?btn('buka','Materi berikutnya',i+1):btn('go','Selesai, ke beranda','beranda')}`}
+return `<h1>Belajar robotika</h1>${L.map((l,i)=>btn('buka',`${S.done[i]?'✅':i+1+'.'} ${l[0]}`,i,'card grow')).join('<br>')}`},
+proyek:()=>`<h1>Proyek saya</h1>${btn('go','Proyek baru','buat','pri')}${S.p.map(p=>`<div class="card"><h3>${esc(p.n)}</h3><p class="m">${p.j}, ${rp(total(p,'a'))}–${rp(total(p,'z'))}</p><div class="row">${btn('edit','Edit',p.id)}${btn('sim','Simulasi',p.id)}${btn('hapus',yakin===p.id?'Ketuk lagi untuk hapus':'Hapus',p.id)}</div></div>`).join('')||'<p>Belum ada proyek tersimpan. Buat robot pertamamu.</p>'}`,
+atur:()=>`<h1>Pengaturan</h1><div class="card"><label>Nama kamu<input id="us" maxlength="20" value="${esc(S.nama)}"></label>${btn('user','Simpan nama','','pri')}</div><div class="card">${btn('besar',S.besar?'Pakai teks normal':'Perbesar teks')} ${btn('reset',yakin==='reset'?'Ketuk lagi untuk hapus semua':'Hapus semua data')}</div><div class="card"><h3>Cadangan data</h3><p class="m">Salin teks ini untuk mencadangkan, atau tempel cadangan lalu pulihkan.</p><textarea id="cad" rows="4" style="width:100%">${esc(JSON.stringify(S))}</textarea>${btn('pulih','Pulihkan cadangan')}</div><div class="card"><h3>Cara pakai</h3><p>Buat proyek, atur komponen di Rancangan, coba di Simulasi, lalu ikuti materi dan kuis di Belajar. ${simpan?'Data tersimpan di HP ini.':'Penyimpanan sedang diblokir browser.'}</p><h3>Pasang di HP</h3><p>Di Chrome, buka menu ⋮ lalu pilih “Tambahkan ke layar utama”.</p></div>`};
+function draw(){document.documentElement.style.fontSize=S.besar?'19px':'';$('#app').innerHTML=V[view]();$('#nav').innerHTML=[['beranda','🏠<br>Beranda'],['proyek','📁<br>Proyek Saya'],['belajar','📚<br>Belajar'],['atur','⚙️<br>Pengaturan']].map(([v,t])=>btn('go',t,v,v===view?'on':'')).join('')}
+function go(v,a=''){view=V[v]?v:'beranda';arg=a;info='';run=false;yakin='';ans={};checked=false;draw();scrollTo(0,0)}
+function qty(i,d){const p=cur();if(!p){toast('Buat proyek dulu');return go('buat')}p.k[i]=Math.min(20,Math.max(0,(p.k[i]||0)+d));if(!p.k[i]){delete p.k[i];if(info===i)info=''}save();toast(get(i).n+(d>0?' dipasang':' dikurangi'));draw()}
+const A={
+go:v=>go(v),buka:v=>go(view,String(v)),
+baru:()=>{const n=$('#nm').value.trim();if(!n)return toast('Isi nama robot dulu');const j=$('#jn').value,id='p'+Date.now();S.p.push({id,n,j,k:{...J[j]}});S.cur=id;save();go('hitung');toast('Proyek disimpan')},
+ubah:()=>{const n=$('#nm').value.trim();if(!n)return toast('Nama tidak boleh kosong');Object.assign(cur(),{n,j:$('#jn').value});save();toast('Perubahan disimpan')},
+plus:i=>qty(i,1),min:i=>qty(i,-1),tambah:()=>qty($('#tb').value,1),
+info:i=>{info=i;draw()},run:()=>{if(!run&&!cur().k.uno)return toast('Pasang Arduino Uno dulu');run=!run;draw()},
+edit:i=>{S.cur=i;save();go('hitung')},sim:i=>{S.cur=i;save();go('simulasi')},
+hapus:i=>{if(yakin!==i){yakin=i;return draw()}S.p=S.p.filter(p=>p.id!==i);if(S.cur===i)S.cur=null;yakin='';save();draw()},
+jawab:v=>{const[n,j]=v.split(':').map(Number);ans[n]=j;checked=false;draw()},
+cek:()=>{const q=L[arg][3];if(Object.keys(ans).length<q.length)return toast('Jawab semua soal dulu');checked=true;if(q.every((_,n)=>ans[n]===1)){S.done[arg]=1;save();toast('Materi selesai!')}draw()},
+user:()=>{S.nama=$('#us').value.trim();save();toast('Nama disimpan')},
+besar:()=>{S.besar=!S.besar;save();draw()},
+reset:()=>{if(yakin!=='reset'){yakin='reset';return draw()}S={p:[],cur:null,done:{},nama:'',besar:false};yakin='';save();draw();toast('Data dihapus')},
+pulih:()=>{try{const d=JSON.parse($('#cad').value);const ok=Array.isArray(d.p)&&d.p.every(p=>/^p\d+$/.test(p.id)&&typeof p.n==='string'&&J[p.j]&&Object.entries(p.k).every(([i,q])=>get(i)&&Number.isInteger(q)&&q>0&&q<=20));if(!ok)throw 0;S={p:d.p,cur:d.cur,done:{...d.done},nama:String(d.nama||''),besar:!!d.besar};save();draw();toast('Cadangan dipulihkan')}catch(e){toast('Teks cadangan tidak valid')}}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v)});
+draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
